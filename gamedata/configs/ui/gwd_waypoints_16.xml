@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The window of a mark (gwd_waypoints_ui.script), wide screen (16:9).
+  The UI is laid out in 1024x768 and stretched, so the widths are 0.75 of gwd_waypoints.xml.
+  Text - from the string table; the caption and the colour / icon labels are set by the script.
+  max_symb_count of the input - the buffer of the edit box in bytes (UTF-8: a Cyrillic letter - 2 bytes): it stops
+  near gwd_waypoints_core.MAX_TEXT_BYTES = 48; the script cuts the text to that limit itself.
+-->
+<w>
+	<gwd_wp x="347" y="268" width="330" height="232" stretch="1">
+		<texture>ui_inGame2_screen_4</texture>
+		<caption x="12" y="10" width="306" height="24">
+			<text r="170" g="170" b="170" font="letterica18" align="c" vert_align="c"/>
+		</caption>
+		<lbl_name x="12" y="42" width="306" height="20">
+			<text r="150" g="150" b="150" font="letterica16" align="l" vert_align="c">st_gwd_waypoints_dlg_name</text>
+		</lbl_name>
+		<input x="12" y="64" width="306" height="24" max_symb_count="49">
+			<texture>ui_inGame2_edit_box_1</texture>
+			<text x="3" font="letterica18" vert_align="c"/>
+		</input>
+		<lbl_color x="12" y="104" width="201" height="24">
+			<text r="220" g="220" b="220" font="letterica18" align="l" vert_align="c"/>
+		</lbl_color>
+		<btn_color x="225" y="104" width="93" height="24" stretch="1">
+			<texture>ui_inGame2_button</texture>
+			<text font="letterica18">st_gwd_waypoints_dlg_change</text>
+		</btn_color>
+		<lbl_icon x="12" y="140" width="201" height="24">
+			<text r="220" g="220" b="220" font="letterica18" align="l" vert_align="c"/>
+		</lbl_icon>
+		<btn_icon x="225" y="140" width="93" height="24" stretch="1">
+			<texture>ui_inGame2_button</texture>
+			<text font="letterica18">st_gwd_waypoints_dlg_change</text>
+		</btn_icon>
+		<btn_ok x="93" y="190" width="64" height="24" stretch="1">
+			<texture>ui_inGame2_button</texture>
+			<text font="letterica18">st_gwd_waypoints_dlg_ok</text>
+		</btn_ok>
+		<btn_cancel x="172" y="190" width="64" height="24" stretch="1">
+			<texture>ui_inGame2_button</texture>
+			<text font="letterica18">st_gwd_waypoints_dlg_cancel</text>
+		</btn_cancel>
+	</gwd_wp>
+</w>

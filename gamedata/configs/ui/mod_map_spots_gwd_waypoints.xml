@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  XMLOverride patch of map_spots.xml (4:3): the spot types of the marks of gwd_waypoints. One type per icon
+  (gwd_waypoints_core.ICONS); the colour comes from level.map_change_spot_color (the texture is tinted).
+  The same patch for the other screen shape is mod_map_spots_16_gwd_waypoints.xml.
+-->
+<map_spots>
+	<gwd_waypoint_mark hint="st_gwd_waypoints_spot" override="add">
+		<level_map spot="gwd_waypoint_mark_icon" pointer="quest_pointer"/>
+		<mini_map spot="gwd_waypoint_mark_mini"/>
+	</gwd_waypoint_mark>
+	<gwd_waypoint_mark_icon width="32" height="32" stretch="1" alignment="c" override="add">
+		<texture>ui_icons_mapPDA_mark_t</texture>
+	</gwd_waypoint_mark_icon>
+	<gwd_waypoint_mark_mini width="19" height="19" stretch="1" alignment="c" override="add">
+		<texture>ui_icons_mapPDA_mark_t</texture>
+	</gwd_waypoint_mark_mini>
+
+	<gwd_waypoint_exclam hint="st_gwd_waypoints_spot" override="add">
+		<level_map spot="gwd_waypoint_exclam_icon" pointer="quest_pointer"/>
+		<mini_map spot="gwd_waypoint_exclam_mini"/>
+	</gwd_waypoint_exclam>
+	<gwd_waypoint_exclam_icon width="32" height="32" stretch="1" alignment="c" override="add">
+		<texture>ui_icons_mapPDA_mark_e</texture>
+	</gwd_waypoint_exclam_icon>
+	<gwd_waypoint_exclam_mini width="19" height="19" stretch="1" alignment="c" override="add">
+		<texture>ui_icons_mapPDA_mark_e</texture>
+	</gwd_waypoint_exclam_mini>
+
+	<gwd_waypoint_person hint="st_gwd_waypoints_spot" override="add">
+		<level_map spot="gwd_waypoint_person_icon" pointer="quest_pointer"/>
+		<mini_map spot="gwd_waypoint_person_mini"/>
+	</gwd_waypoint_person>
+	<gwd_waypoint_person_icon width="32" height="32" stretch="1" alignment="c" override="add">
+		<texture>ui_icons_mapPDA_persBig_h</texture>
+	</gwd_waypoint_person_icon>
+	<gwd_waypoint_person_mini width="19" height="19" stretch="1" alignment="c" override="add">
+		<texture>ui_icons_mapPDA_persBig_h</texture>
+	</gwd_waypoint_person_mini>
+
+	<gwd_waypoint_secret hint="st_gwd_waypoints_spot" override="add">
+		<level_map spot="gwd_waypoint_secret_icon" pointer="quest_pointer"/>
+		<mini_map spot="gwd_waypoint_secret_mini"/>
+	</gwd_waypoint_secret>
+	<gwd_waypoint_secret_icon width="25" height="25" stretch="1" alignment="c" override="add">
+		<texture>ui_inGame2_PDA_icon_secret</texture>
+	</gwd_waypoint_secret_icon>
+	<gwd_waypoint_secret_mini width="15" height="15" stretch="1" alignment="c" override="add">
+		<texture>ui_inGame2_PDA_icon_secret</texture>
+	</gwd_waypoint_secret_mini>
+</map_spots>

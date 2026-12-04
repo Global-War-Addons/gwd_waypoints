@@ -1,0 +1,263 @@
+-- gwd_waypoints_main - entry point of the gwd_waypoints addon: own marks on the PDA map.
+--
+-- What the player sees:
+--   1. A key (Options > Controls, the group "Personal waypoints") puts a mark at the player's position: a window asks
+--      for the name, the colour and the icon (the option "ask for the name" off - a mark with the default name at once).
+--   2. The map menu of the PDA (right click on a map spot):
+--        - any spot: "Place a mark where I stand" (at the position of the player) and "My note on this mark";
+--        - a spot with a mark of the player: "Edit the mark", "Delete the mark", "Show the way" / "Cancel the way".
+--      A right click on an EMPTY place of a level map (pda.map_empty_menu of the engine): "Place a mark here" (at the
+--      point under the cursor, any level) and, when a mark of the player is near the point, its lines too.
+--   3. "Show the way" is a task of the PDA (gwd_waypoints_nav): go to the mark.
+--   4. The marks are saved (addons.state), put back on every level start (gwd_waypoints_core.sync) and removed from
+--      the map when the addon is unloaded.
+-- Everything is registered by this module; on_unload takes it all back (subscriptions, timers, the menu, the window).
+--
+-- Logs: utils.debug (-logs / -dbgdev), lines start with [addon:gwd_waypoints].
+
+local ADDON_ID = "gwd_waypoints"
+
+local OPT_TAB = "gwd_waypoints"
+local OPT_TAB_ORDER = 981
+
+local KEY_GROUP = "gwd_waypoints"
+local KEY_PLACE_DEFAULT = "DIK_NUMPAD5"
+local CMD_CLEAR = "gwd_waypoints_clear_marks"
+
+local core = gwd_waypoints_core
+local nav = gwd_waypoints_nav
+local ui = gwd_waypoints_ui
+
+local subscribed = false
+
+local function log(fmt, ...)
+  utils.debug("[addon:" .. ADDON_ID .. "] " .. fmt, ...)
+end
+
+local function tr(id)
+  return game.translate_string(id)
+end
+
+----------------------------------------------------------------------------------------------------------------------
+-- Actions
+----------------------------------------------------------------------------------------------------------------------
+
+-- A mark at the player's position: the window, or at once (the option)
+local function place_here()
+  if not core.ready() or not db.actor or not db.actor:alive() then
+    return
+  end
+  local ok, reason = core.can_add()
+  if not ok then
+    ui.message(ui.failure_text(reason))
+    return
+  end
+  if core.opt("ask_name") == true then
+    ui.open({})
+    return
+  end
+  local color, icon = core.last_choice()
+  local mark_id, why = core.place_here({text = "", color = color, icon = icon})
+  ui.message(mark_id and tr("st_gwd_waypoints_placed") or ui.failure_text(why))
+end
+
+local function on_key_place(state)
+  -- Only a press, only in the game (no other window takes the input)
+  if state ~= 1 or level.main_input_receiver() ~= nil then
+    return
+  end
+  place_here()
+end
+
+local function route_to(mark_id)
+  local ok, reason = nav.start(mark_id)
+  if ok then
+    ui.message(tr("st_gwd_waypoints_route_started"))
+  elseif reason == "full" then
+    ui.message(tr("st_gwd_waypoints_route_full"))
+  elseif reason ~= "active" then
+    ui.message(tr("st_gwd_waypoints_failed"))
+  end
+end
+
+local function delete_mark(mark_id)
+  if core.remove(mark_id) then
+    ui.message(tr("st_gwd_waypoints_deleted"))
+  end
+end
+
+----------------------------------------------------------------------------------------------------------------------
+-- The map menu of the PDA: lines in the one menu of the base (addons.register_map_menu, gw_map_menu.script)
+----------------------------------------------------------------------------------------------------------------------
+
+local MAP_MENU_ID = "gwd_waypoints_map_menu"
+local MAP_EMPTY_ID = "gwd_waypoints_map_empty"
+-- The group of the icons in the menu (its own row; icons - ui\gw_map_menu\waypoint_*, see gw_map_menu.script)
+local MAP_MENU_GROUP = "waypoints"
+-- The header of the group in the menu (a small text over the icons)
+local MAP_MENU_TITLE = "st_gwd_waypoints_menu_group"
+-- A click on an empty place this close (m) to a mark of the player gives the lines of that mark
+local NEAR_MARK_RADIUS = 30
+
+-- The lines of a mark of the player: edit, the way, delete
+local function add_mark_lines(add, mark_id)
+  add(tr("st_gwd_waypoints_edit"), function()
+    ui.open({mark_id = mark_id})
+  end, {icon = "waypoint_edit", group = MAP_MENU_GROUP, group_title = MAP_MENU_TITLE})
+  if nav.has_route(mark_id) then
+    add(tr("st_gwd_waypoints_route_cancel"), function()
+      nav.cancel(mark_id)
+    end, {icon = "waypoint_route_cancel", group = MAP_MENU_GROUP, group_title = MAP_MENU_TITLE})
+  else
+    add(tr("st_gwd_waypoints_route"), function()
+      route_to(mark_id)
+    end, {icon = "waypoint_route", group = MAP_MENU_GROUP, group_title = MAP_MENU_TITLE})
+  end
+  add(tr("st_gwd_waypoints_delete"), function()
+    delete_mark(mark_id)
+  end, {icon = "waypoint_delete", group = MAP_MENU_GROUP, group_title = MAP_MENU_TITLE})
+end
+
+local function build_map_menu(ctx, add)
+  if not (core.ready() and db.actor) then
+    return
+  end
+  local id = ctx.id
+  local mark, mark_id = core.find_by_obj(id)
+  if mark then
+    add_mark_lines(add, mark_id)
+  elseif core.opt("note_on_spots") == true and ctx.se_obj then
+    add(tr("st_gwd_waypoints_note_here"), function()
+      ui.open({obj_id = id})
+    end, {icon = "waypoint_note", group = MAP_MENU_GROUP, group_title = MAP_MENU_TITLE})
+  end
+  if core.opt("place_in_menu") == true then
+    add(tr("st_gwd_waypoints_place_actor"), place_here, {icon = "waypoint_place", group = MAP_MENU_GROUP, group_title = MAP_MENU_TITLE})
+  end
+end
+
+-- A mark at the point of the map: the window, or at once (the option "ask for the name")
+local function place_at(level_name, x, z)
+  if not core.ready() or not db.actor or not db.actor:alive() then
+    return
+  end
+  local ok, reason = core.can_add()
+  if not ok then
+    ui.message(ui.failure_text(reason))
+    return
+  end
+  if core.opt("ask_name") == true then
+    ui.open({level = level_name, x = x, z = z})
+    return
+  end
+  local color, icon = core.last_choice()
+  local mark_id, why = core.place_at(level_name, x, z, {text = "", color = color, icon = icon})
+  ui.message(mark_id and tr("st_gwd_waypoints_placed") or ui.failure_text(why))
+end
+
+-- A right click on an empty place of a level map (ctx.empty, ctx.pos = x, 0, z; ctx.id is nil)
+local function build_empty_menu(ctx, add)
+  if not (core.ready() and db.actor and ctx.empty and ctx.pos) then
+    return
+  end
+  local level_name, x, z = ctx.level_name, ctx.pos.x, ctx.pos.z
+  local mark_id = core.find_near(level_name, x, z, NEAR_MARK_RADIUS)
+  if mark_id then
+    add_mark_lines(add, mark_id)
+  end
+  add(tr("st_gwd_waypoints_place"), function()
+    place_at(level_name, x, z)
+  end, {icon = "waypoint_place", group = MAP_MENU_GROUP, group_title = MAP_MENU_TITLE})
+end
+
+----------------------------------------------------------------------------------------------------------------------
+-- Events
+----------------------------------------------------------------------------------------------------------------------
+
+-- A level started (a new game, a load, a change of the level): the spots are put back, the check is periodic
+local function on_first_update()
+  core.sync()
+  core.sync_soon()
+end
+
+local function on_spot_removed(id, spot_type)
+  core.on_spot_removed(id, spot_type)
+end
+
+-- Console command: removes all the own marks (the spots, the records and the carriers) - before disabling the addon
+function cmd_clear_marks(args)
+  if core.ready() then
+    core.clear_all()
+  end
+end
+
+function on_load(ctx)
+  log("on_load: version %s", ctx.version)
+
+  addons.options.register_tab({id = OPT_TAB, order = OPT_TAB_ORDER})
+  -- Ids carry the addon prefix: the label of a row is the string ui_mm_<id>, the hint - ui_mm_<id>_hint
+  addons.options.register(OPT_TAB, {
+    id = "gwd_waypoints_max_marks", typ = "track", default = core.DEFAULT_MAX_MARKS, min = 1, max = core.MAX_MARKS_LIMIT,
+    value_display = true
+  })
+  addons.options.register(OPT_TAB, {
+    id = "gwd_waypoints_nav_radius", typ = "track", default = core.DEFAULT_NAV_RADIUS, min = 5, max = 100,
+    value_display = true
+  })
+  addons.options.register(OPT_TAB, {id = "gwd_waypoints_auto_remove_on_reach", typ = "check", default = false})
+  addons.options.register(OPT_TAB, {id = "gwd_waypoints_show_distance", typ = "check", default = true})
+  addons.options.register(OPT_TAB, {id = "gwd_waypoints_ask_name", typ = "check", default = true})
+  addons.options.register(OPT_TAB, {id = "gwd_waypoints_place_in_menu", typ = "check", default = true})
+  addons.options.register(OPT_TAB, {id = "gwd_waypoints_note_on_spots", typ = "check", default = true})
+
+  core.init(ctx.id)
+  nav.register_tasks()
+
+  addons.register_key_group({
+    id = KEY_GROUP,
+    title = "st_gwd_waypoints_kg",
+    actions = {
+      {id = "place", label = "st_gwd_waypoints_key_place", key = KEY_PLACE_DEFAULT, fn = on_key_place}
+    }
+  })
+
+  addons.register_map_menu({id = MAP_MENU_ID, build = build_map_menu})
+  addons.register_map_menu({id = MAP_EMPTY_ID, build = build_empty_menu, spot = false, empty = true})
+  RegisterScriptCallback("actor_on_first_update", on_first_update)
+  RegisterScriptCallback("map_spot_on_removed", on_spot_removed)
+  subscribed = true
+
+  addons.register_command(CMD_CLEAR, cmd_clear_marks, "st_gwd_waypoints_cmd_clear_help")
+
+  -- addon_reload in a running game: no level start follows, so the spots are put back and the periodic check is
+  -- started from here. addons.timer.start does not work inside on_load (returns false), hence the time event: it
+  -- runs on the next frame
+  if db.actor then
+    CreateTimeEvent(ADDON_ID, "resync", 0, function()
+      core.sync()
+      core.sync_soon()
+      return true
+    end)
+  end
+end
+
+-- Everything is registered by this module and goes away with it; the explicit removal is for addon_reload.
+-- The marks stay in the save (the record and the carrier): only the spots leave the map. The spots are "_ser" ones
+-- (saved by the game): a save with a spot of an unknown type does not load (R_ASSERT in map_location.cpp), so the
+-- spots must be off the map before the addon is gone (see README)
+function on_unload(ctx)
+  if subscribed then
+    addons.unregister_map_menu(MAP_MENU_ID)
+    addons.unregister_map_menu(MAP_EMPTY_ID)
+    UnregisterScriptCallback("actor_on_first_update", on_first_update)
+    UnregisterScriptCallback("map_spot_on_removed", on_spot_removed)
+    subscribed = false
+  end
+  RemoveTimeEvent(ADDON_ID, "resync")
+  addons.unregister_command(CMD_CLEAR)
+  ui.close()
+  if db.actor then
+    core.drop_all_spots()
+  end
+  core.shutdown()
+end

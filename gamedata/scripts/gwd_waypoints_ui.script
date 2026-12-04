@@ -1,0 +1,185 @@
+-- gwd_waypoints_ui - the window of a mark: the name (an edit box), the colour and the icon (a button cycles the set),
+-- OK / Cancel (Enter - OK, Esc - Cancel). Three modes (the argument of open):
+--   {}              - a new mark at the player's position
+--   {obj_id = N}    - a note on the object N (it has a map spot already)
+--   {mark_id = N}   - edit a mark of the player
+-- Layout - configs\ui\gwd_waypoints.xml (4:3) and gwd_waypoints_16.xml (16:9). All the text comes from the string table
+-- (st_gwd_waypoints_*); the name of the player is the only user text and goes through gwd_waypoints_core.clean_text.
+
+local ADDON_ID = "gwd_waypoints"
+
+local function log(fmt, ...)
+  utils.debug("[addon:" .. ADDON_ID .. "] " .. fmt, ...)
+end
+
+local function tr(id)
+  return game.translate_string(id)
+end
+
+local core = gwd_waypoints_core
+
+local wnd = nil -- the open window, or nil
+
+-- A line on the screen (the HUD message of the base)
+function message(text)
+  SetHudMsg(text, 4)
+end
+
+-- The text for a refusal of core.place_here / place_at / add_note
+function failure_text(reason)
+  if reason == "limit" then
+    return strformat(tr("st_gwd_waypoints_limit_reached"), tostring(core.max_marks()))
+  elseif reason == "exists" then
+    return tr("st_gwd_waypoints_exists")
+  elseif reason == "no_point" then
+    return tr("st_gwd_waypoints_no_point")
+  end
+  return tr("st_gwd_waypoints_failed")
+end
+
+class "gwd_waypoints_wnd"(CUIScriptWnd)
+
+function gwd_waypoints_wnd:__init(args)
+  super()
+  self.args = args
+  self.closed = false
+  self:SetWndRect(Frect():set(0, 0, 1024, 768))
+  self:SetAutoDelete(true)
+  self:Enable(true)
+
+  local xml = CScriptXmlInit()
+  xml:ParseFile("gwd_waypoints.xml")
+  self.form = xml:InitStatic("gwd_wp", self)
+  self.caption = xml:InitStatic("gwd_wp:caption", self.form)
+  xml:InitStatic("gwd_wp:lbl_name", self.form)
+  self.input = xml:InitEditBox("gwd_wp:input", self.form)
+  self:Register(self.input, "fld_input")
+  self.lbl_color = xml:InitStatic("gwd_wp:lbl_color", self.form)
+  self.lbl_icon = xml:InitStatic("gwd_wp:lbl_icon", self.form)
+  self:Register(xml:Init3tButton("gwd_wp:btn_color", self.form), "btn_color")
+  self:Register(xml:Init3tButton("gwd_wp:btn_icon", self.form), "btn_icon")
+  self:Register(xml:Init3tButton("gwd_wp:btn_ok", self.form), "btn_ok")
+  self:Register(xml:Init3tButton("gwd_wp:btn_cancel", self.form), "btn_cancel")
+  self:AddCallback("btn_color", ui_events.BUTTON_CLICKED, self.OnColor, self)
+  self:AddCallback("btn_icon", ui_events.BUTTON_CLICKED, self.OnIcon, self)
+  self:AddCallback("btn_ok", ui_events.BUTTON_CLICKED, self.OnOk, self)
+  self:AddCallback("btn_cancel", ui_events.BUTTON_CLICKED, self.OnCancel, self)
+
+  -- The start values: the mark itself, or what the player chose last time
+  local mark = args.mark_id and core.get(args.mark_id)
+  if mark then
+    self.color, self.icon = mark.color, mark.icon
+    self.input:SetText(mark.text or "")
+    self.caption:TextControl():SetText(tr("st_gwd_waypoints_dlg_title_edit"))
+  else
+    self.color, self.icon = core.last_choice()
+    self.caption:TextControl():SetText(tr("st_gwd_waypoints_dlg_title"))
+  end
+  self:Refresh()
+end
+
+function gwd_waypoints_wnd:__finalize()
+end
+
+-- The labels of the colour and the icon from the current choice
+function gwd_waypoints_wnd:Refresh()
+  local color = core.COLORS[self.color]
+  local icon = core.ICONS[self.icon]
+  local c = self.lbl_color:TextControl()
+  c:SetText(strformat(tr("st_gwd_waypoints_dlg_color"), tr("st_gwd_waypoints_color_" .. color.id)))
+  c:SetTextColor(core.color_argb(self.color))
+  self.lbl_icon:TextControl():SetText(strformat(tr("st_gwd_waypoints_dlg_icon"), tr("st_gwd_waypoints_icon_" .. icon.id)))
+end
+
+function gwd_waypoints_wnd:OnColor()
+  self.color = self.color % #core.COLORS + 1
+  self:Refresh()
+end
+
+function gwd_waypoints_wnd:OnIcon()
+  self.icon = self.icon % #core.ICONS + 1
+  self:Refresh()
+end
+
+function gwd_waypoints_wnd:Close()
+  if self.closed then
+    return
+  end
+  self.closed = true
+  if self:IsShown() then
+    self:HideDialog()
+  end
+  wnd = nil
+end
+
+function gwd_waypoints_wnd:OnOk()
+  if self.closed then
+    return
+  end
+  local args = self.args
+  local opts = {text = self.input:GetText(), color = self.color, icon = self.icon}
+  self:Close()
+  if args.mark_id then
+    if core.update(args.mark_id, opts) then
+      message(tr("st_gwd_waypoints_updated"))
+    end
+    return
+  end
+  local mark_id, reason
+  if args.obj_id then
+    mark_id, reason = core.add_note(args.obj_id, opts)
+  elseif args.level then
+    -- a click on an empty place of the PDA map: the point (x, z) of the level
+    mark_id, reason = core.place_at(args.level, args.x, args.z, opts)
+  else
+    mark_id, reason = core.place_here(opts)
+  end
+  message(mark_id and tr("st_gwd_waypoints_placed") or failure_text(reason))
+end
+
+function gwd_waypoints_wnd:OnCancel()
+  self:Close()
+end
+
+-- Esc - Cancel before the edit box sees it (else the engine hides the window itself); Enter - OK. EDIT_TEXT_COMMIT is
+-- NOT used for OK: the edit box sends it also when it loses the focus (WINDOW_KEYBOARD_CAPTURE_LOST, CUICustomEdit), so
+-- any click outside the field (the "Change" buttons too) would close the window. Every key is the window's
+function gwd_waypoints_wnd:OnKeyboard(dik, keyboard_action)
+  if keyboard_action == ui_events.WINDOW_KEY_PRESSED and dik == DIK_keys.DIK_ESCAPE then
+    self:OnCancel()
+    return true
+  end
+  CUIScriptWnd.OnKeyboard(self, dik, keyboard_action)
+  if not self.closed and keyboard_action == ui_events.WINDOW_KEY_PRESSED and
+    (dik == DIK_keys.DIK_RETURN or dik == DIK_keys.DIK_NUMPADENTER) then
+    self:OnOk()
+  end
+  return true
+end
+
+function is_open()
+  return wnd ~= nil
+end
+
+-- Opens the window; false - the window is open already, or the mark to edit is gone
+function open(args)
+  args = args or {}
+  if wnd or not core.ready() then
+    return false
+  end
+  if args.mark_id and not core.get(args.mark_id) then
+    return false
+  end
+  wnd = gwd_waypoints_wnd(args)
+  wnd:ShowDialog(true)
+  wnd.input:CaptureFocus(true)
+  log("window opened: mark %s, object %s", tostring(args.mark_id), tostring(args.obj_id))
+  return true
+end
+
+-- on_unload / addon_reload: closes the window
+function close()
+  if wnd then
+    wnd:Close()
+  end
+end

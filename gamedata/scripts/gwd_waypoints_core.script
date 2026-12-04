@@ -1,0 +1,555 @@
+-- gwd_waypoints_core - the marks of the player on the PDA map: the data (addons.state), the map spots, the hint.
+--
+-- A mark is a map spot of the type gwd_waypoint_<icon> on a server object (the engine has no "spot in a point"):
+--   anchor = "own"  - the carrier is an invisible server object of this addon (a space_restrictor with a tiny sphere
+--                     shape) created at the player's position; it is released when the mark is removed;
+--   anchor = "spot" - a note on an object that already has a map spot (a smart, a squad, a stash ...): our spot is
+--                     added to that object, nothing is created, the object is never touched on removal.
+-- The record of a mark lives in addons.state(gwd_waypoints).marks[mark_id]; the spot itself is a "_ser" spot (the
+-- engine saves it) and the hint comes from addons.map_spot_hint_provider (survives a save). The colour of a spot is
+-- not saved by the engine: sync() puts it again on every level start.
+--
+-- Everything the player does goes through place_here / add_note / update / remove (they check the limit and the
+-- actor); the UI (gwd_waypoints_ui), the menu and the key (gwd_waypoints_main) only call them.
+
+ADDON_ID = "gwd_waypoints"
+OPT_TAB = "gwd_waypoints"
+
+-- The icon set: the spot types are in configs\ui\mod_map_spots_gwd_waypoints.xml (+ _16)
+ICONS = {
+  {id = "mark", spot = "gwd_waypoint_mark"},
+  {id = "exclam", spot = "gwd_waypoint_exclam"},
+  {id = "person", spot = "gwd_waypoint_person"},
+  {id = "secret", spot = "gwd_waypoint_secret"}
+}
+
+-- The colour set (the spot colour is multiplied with the texture, so these are tints)
+COLORS = {
+  {id = "red", r = 255, g = 70, b = 70},
+  {id = "green", r = 90, g = 215, b = 90},
+  {id = "blue", r = 90, g = 140, b = 255},
+  {id = "yellow", r = 255, g = 225, b = 70},
+  {id = "white", r = 255, g = 255, b = 255},
+  {id = "orange", r = 255, g = 155, b = 50}
+}
+
+DEFAULT_MAX_MARKS = 20
+MAX_MARKS_LIMIT = 100
+DEFAULT_NAV_RADIUS = 15
+-- A UTF-8 text of the player: at most this many bytes (the edit box of the window stops near the same limit)
+MAX_TEXT_BYTES = 48
+-- The base string id of the spot hint (the real text comes from the provider)
+local HINT_ID = "st_gwd_waypoints_spot"
+local HINT_PROVIDER = "gwd_waypoints_core.hint"
+-- The check of the spots (real life of the game): the spot may be removed by someone else
+local SYNC_TIMER = "sync"
+local SYNC_PERIOD_SEC = 10
+local SYNC_SOON_SEC = 1
+-- Radius of the sphere shape of the carrier (m): small, the carrier never has to trigger anything
+local CARRIER_RADIUS = 0.5
+local CARRIER_SECTION = "space_restrictor"
+
+local st = nil -- the save object of addons.state
+
+local function log(fmt, ...)
+  utils.debug("[addon:" .. ADDON_ID .. "] " .. fmt, ...)
+end
+
+local function tr(id)
+  return game.translate_string(id)
+end
+
+function opt(name)
+  return addons.options.get(OPT_TAB .. ":gwd_waypoints_" .. name)
+end
+
+function init(addon_id)
+  st = addons.state(addon_id or ADDON_ID, {
+    version = 1,
+    default = function()
+      return {marks = {}, seq = 0, last_color = 1, last_icon = 1}
+    end
+  })
+  addons.timer.on(SYNC_TIMER, sync)
+end
+
+function shutdown()
+  addons.timer.stop(SYNC_TIMER, {owner = ADDON_ID})
+  st = nil
+end
+
+local function data()
+  return st and st:data() or nil
+end
+
+function ready()
+  return st ~= nil and data() ~= nil
+end
+
+function max_marks()
+  local n = math.floor(tonumber(opt("max_marks")) or DEFAULT_MAX_MARKS)
+  return math.max(1, math.min(MAX_MARKS_LIMIT, n))
+end
+
+function count()
+  local d = data()
+  local n = 0
+  if d then
+    for _ in pairs(d.marks) do
+      n = n + 1
+    end
+  end
+  return n
+end
+
+function get(mark_id)
+  local d = data()
+  return d and d.marks[mark_id] or nil
+end
+
+function find_by_obj(obj_id)
+  local d = data()
+  if d then
+    for mark_id, m in pairs(d.marks) do
+      if m.obj_id == obj_id then
+        return m, mark_id
+      end
+    end
+  end
+  return nil
+end
+
+-- Calls fn(mark_id, mark) for every mark (a copy of the keys: fn may remove marks)
+function each(fn)
+  local d = data()
+  if not d then
+    return
+  end
+  local ids = {}
+  for mark_id in pairs(d.marks) do
+    ids[#ids + 1] = mark_id
+  end
+  table.sort(ids)
+  for i = 1, #ids do
+    local m = d.marks[ids[i]]
+    if m then
+      fn(ids[i], m)
+    end
+  end
+end
+
+function last_choice()
+  local d = data()
+  return (d and d.last_color or 1), (d and d.last_icon or 1)
+end
+
+local function clamp_index(i, list)
+  i = math.floor(tonumber(i) or 1)
+  if i < 1 or i > #list then
+    return 1
+  end
+  return i
+end
+
+function color_argb(index)
+  local c = COLORS[clamp_index(index, COLORS)]
+  return GetARGB(255, c.r, c.g, c.b)
+end
+
+function spot_type(mark)
+  return ICONS[clamp_index(mark.icon, ICONS)].spot
+end
+
+-- The text of the player: trimmed, at most MAX_TEXT_BYTES bytes, cut on the boundary of a UTF-8 character
+function clean_text(text)
+  text = tostring(text or "")
+  text = text:gsub("^%s+", ""):gsub("%s+$", "")
+  if #text > MAX_TEXT_BYTES then
+    local cut = MAX_TEXT_BYTES
+    -- 0x80..0xBF is a continuation byte: step back to the first byte of the character
+    while cut > 0 do
+      local b = text:byte(cut + 1)
+      if b == nil or b < 0x80 or b >= 0xC0 then
+        break
+      end
+      cut = cut - 1
+    end
+    text = text:sub(1, cut)
+  end
+  return text
+end
+
+function display_name(mark_id, mark)
+  if mark.text ~= nil and mark.text ~= "" then
+    return mark.text
+  end
+  return strformat(tr("st_gwd_waypoints_default_name"), tostring(mark_id))
+end
+
+-- Distance (m, integer) from the player to the mark on the current level, nil - another level or no data
+function distance(mark)
+  if not (db.actor and level.present()) or mark.level ~= level.name() then
+    return nil
+  end
+  return math.floor(db.actor:position():distance_to(vector():set(mark.x, mark.y, mark.z)) + 0.5)
+end
+
+-- The provider of the hint (addons.map_spot_hint_provider: "module.function", function(object_id) -> text)
+function hint(object_id)
+  local mark, mark_id = find_by_obj(object_id)
+  if not mark then
+    return tr(HINT_ID)
+  end
+  local name = display_name(mark_id, mark)
+  if opt("show_distance") ~= true then
+    return name
+  end
+  local dist = distance(mark)
+  if dist then
+    return strformat(tr("st_gwd_waypoints_hint_dist"), name, tostring(dist))
+  end
+  if mark.level and mark.level ~= "" then
+    return strformat(tr("st_gwd_waypoints_hint_level"), name, tr(mark.level))
+  end
+  return name
+end
+
+----------------------------------------------------------------------------------------------------------------------
+-- Map spots
+----------------------------------------------------------------------------------------------------------------------
+
+local function apply_spot(mark)
+  local spot = spot_type(mark)
+  if level.map_has_object_spot(mark.obj_id, spot) == 0 then
+    level.map_add_object_spot_ser(mark.obj_id, spot, HINT_ID)
+  end
+  addons.map_spot_hint_provider(mark.obj_id, spot, HINT_PROVIDER)
+  level.map_change_spot_color(mark.obj_id, spot, color_argb(mark.color))
+end
+
+-- Removes our spots (every icon type) from the object
+local function drop_spots(obj_id)
+  if not level.present() then
+    return
+  end
+  for i = 1, #ICONS do
+    local spot = ICONS[i].spot
+    if level.map_has_object_spot(obj_id, spot) ~= 0 then
+      addons.map_spot_hint_provider(obj_id, spot, "")
+      level.map_remove_object_spot(obj_id, spot)
+    end
+  end
+end
+
+-- Puts the spots back, drops the records whose object is gone. Safe to call at any time
+function sync()
+  if not (ready() and db.actor and level.present() and alife()) then
+    return
+  end
+  local dropped = 0
+  each(function(mark_id, mark)
+    if alife_object(mark.obj_id) then
+      apply_spot(mark)
+    else
+      -- The carrier (or the noted object) does not exist any more: the mark is gone with it
+      data().marks[mark_id] = nil
+      gwd_waypoints_nav.on_mark_removed(mark_id)
+      dropped = dropped + 1
+    end
+  end)
+  if dropped > 0 then
+    log("sync: %d records dropped (no object)", dropped)
+  end
+end
+
+function sync_soon()
+  addons.timer.start(SYNC_TIMER, SYNC_SOON_SEC, {period = SYNC_PERIOD_SEC})
+end
+
+-- The event map_spot_on_removed(id, spot_type): someone removed (or the engine dropped) a spot. Not ours - ignored;
+-- ours - the check after a second puts it back (the object exists) or drops the record (the object is gone)
+function on_spot_removed(id, spot)
+  local mark = find_by_obj(id)
+  if mark and spot == spot_type(mark) then
+    sync_soon()
+  end
+end
+
+-- Removes the spots of every mark (on_unload): the records stay in the save
+function drop_all_spots()
+  each(function(mark_id, mark)
+    drop_spots(mark.obj_id)
+  end)
+end
+
+----------------------------------------------------------------------------------------------------------------------
+-- Marks
+----------------------------------------------------------------------------------------------------------------------
+
+local function level_name_of(se_obj)
+  local sim = alife()
+  if not sim then
+    return ""
+  end
+  return sim:level_name(game_graph():vertex(se_obj.m_game_vertex_id):level_id())
+end
+
+-- A new invisible carrier at pos (lvid / gvid - its vertices); the object or nil
+local function create_carrier(pos, lvid, gvid)
+  local sim = alife()
+  if not sim then
+    return nil
+  end
+  local se_obj = sim:create(CARRIER_SECTION, pos, lvid, gvid)
+  if not se_obj then
+    return nil
+  end
+  -- A restrictor without a shape is not valid for the client object: give it one small sphere
+  local sd = stpk_utils.get_space_restrictor_data(se_obj)
+  if not sd then
+    sim:release(se_obj, true)
+    return nil
+  end
+  sd.shapes = sd.shapes or {}
+  sd.shapes[1] = {shtype = 0, offset = vector():set(0, 0, 0), radius = CARRIER_RADIUS}
+  stpk_utils.set_space_restrictor_data(sd, se_obj)
+  return se_obj
+end
+
+-- Checks the common conditions of a new mark; true or false, reason ("no_actor" | "limit")
+function can_add()
+  if not (ready() and db.actor and level.present()) then
+    return false, "no_actor"
+  end
+  if count() >= max_marks() then
+    return false, "limit"
+  end
+  return true
+end
+
+local function save_choice(mark)
+  local d = data()
+  d.last_color = mark.color
+  d.last_icon = mark.icon
+end
+
+local function register(mark)
+  local d = data()
+  d.seq = d.seq + 1
+  d.marks[d.seq] = mark
+  save_choice(mark)
+  apply_spot(mark)
+  log("mark %d (%s) added: object %d, level %s", d.seq, mark.anchor, mark.obj_id, tostring(mark.level))
+  return d.seq, mark
+end
+
+-- A mark at the player's position. opts = {text, color, icon} (indexes of COLORS / ICONS).
+-- mark_id, mark | nil, reason ("no_actor" | "limit" | "create")
+function place_here(opts)
+  local ok, reason = can_add()
+  if not ok then
+    return nil, reason
+  end
+  opts = opts or {}
+  local se_obj = create_carrier(db.actor:position(), db.actor:level_vertex_id(), db.actor:game_vertex_id())
+  if not se_obj then
+    utils.warn("[addon:%s] the carrier of a mark was not created (section %s)", ADDON_ID, CARRIER_SECTION)
+    return nil, "create"
+  end
+  local pos = db.actor:position()
+  return register({
+    obj_id = se_obj.id,
+    level = level.name(),
+    x = pos.x,
+    y = pos.y,
+    z = pos.z,
+    lvid = db.actor:level_vertex_id(),
+    gvid = db.actor:game_vertex_id(),
+    text = clean_text(opts.text),
+    color = clamp_index(opts.color, COLORS),
+    icon = clamp_index(opts.icon, ICONS),
+    created = utils.CTime_to_table(game.get_game_time()),
+    anchor = "own"
+  })
+end
+
+-- The point of a level for a click on the PDA map: x, z of the map (the height is unknown there).
+-- The nearest game vertex of the level gives the game vertex, a level vertex and the height (any level); on the
+-- current level the level graph gives the exact level vertex and height under (x, z).
+-- pos (vector), lvid, gvid | nil (no game vertex of the level)
+function resolve_point(level_name, x, z)
+  local sim = alife()
+  local gg = game_graph()
+  if not (sim and gg) then
+    return nil
+  end
+  local best_gvid, best_dist, best_vertex = nil, nil, nil
+  local gvid = 0
+  while gg:valid_vertex_id(gvid) do
+    local vertex = gg:vertex(gvid)
+    if sim:level_name(vertex:level_id()) == level_name then
+      local p = vertex:level_point()
+      local dx, dz = p.x - x, p.z - z
+      local dist = dx * dx + dz * dz
+      if not best_dist or dist < best_dist then
+        best_gvid, best_dist, best_vertex = gvid, dist, vertex
+      end
+    end
+    gvid = gvid + 1
+  end
+  if not best_gvid then
+    return nil
+  end
+  local lvid = best_vertex:level_vertex_id()
+  local pos = vector():set(x, best_vertex:level_point().y, z)
+  if level.present() and level.name() == level_name then
+    local vid = level.vertex_id(pos)
+    if vid and vid < MAX_U32_TYPE_SIZE then
+      lvid = vid
+      pos.y = level.vertex_position(vid).y
+    end
+  end
+  return pos, lvid, best_gvid
+end
+
+-- A mark at the point (x, z) of a level (a click on an empty place of the PDA map). opts as in place_here.
+-- mark_id, mark | nil, reason ("no_actor" | "limit" | "no_point" | "create")
+function place_at(level_name, x, z, opts)
+  local ok, reason = can_add()
+  if not ok then
+    return nil, reason
+  end
+  local pos, lvid, gvid = resolve_point(level_name, x, z)
+  if not pos then
+    return nil, "no_point"
+  end
+  opts = opts or {}
+  local se_obj = create_carrier(pos, lvid, gvid)
+  if not se_obj then
+    utils.warn("[addon:%s] the carrier of a mark was not created (section %s)", ADDON_ID, CARRIER_SECTION)
+    return nil, "create"
+  end
+  return register({
+    obj_id = se_obj.id,
+    level = level_name,
+    x = pos.x,
+    y = pos.y,
+    z = pos.z,
+    lvid = lvid,
+    gvid = gvid,
+    text = clean_text(opts.text),
+    color = clamp_index(opts.color, COLORS),
+    icon = clamp_index(opts.icon, ICONS),
+    created = utils.CTime_to_table(game.get_game_time()),
+    anchor = "own"
+  })
+end
+
+-- The nearest mark of the level within radius (m, on the map plane) of (x, z): mark_id, mark | nil.
+-- The position of the object is taken when it exists (a note may be on a squad that walks)
+function find_near(level_name, x, z, radius)
+  local best_id, best_mark, best_dist = nil, nil, radius * radius
+  each(function(mark_id, mark)
+    if mark.level == level_name then
+      local se_obj = alife_object(mark.obj_id)
+      local p = se_obj and se_obj.position
+      local mx, mz = p and p.x or mark.x, p and p.z or mark.z
+      if mx and mz then
+        local dx, dz = mx - x, mz - z
+        local dist = dx * dx + dz * dz
+        if dist <= best_dist then
+          best_id, best_mark, best_dist = mark_id, mark, dist
+        end
+      end
+    end
+  end)
+  return best_id, best_mark
+end
+
+-- A note on an object that has a map spot already (our spot is added to it). The same arguments and results as
+-- place_here, plus "no_object" (no such server object) and "exists" (the object has a mark of ours)
+function add_note(obj_id, opts)
+  local ok, reason = can_add()
+  if not ok then
+    return nil, reason
+  end
+  local se_obj = alife_object(obj_id)
+  if not se_obj then
+    return nil, "no_object"
+  end
+  if find_by_obj(obj_id) then
+    return nil, "exists"
+  end
+  opts = opts or {}
+  local pos = se_obj.position
+  return register({
+    obj_id = obj_id,
+    level = level_name_of(se_obj),
+    x = pos.x,
+    y = pos.y,
+    z = pos.z,
+    lvid = se_obj.m_level_vertex_id,
+    gvid = se_obj.m_game_vertex_id,
+    text = clean_text(opts.text),
+    color = clamp_index(opts.color, COLORS),
+    icon = clamp_index(opts.icon, ICONS),
+    created = utils.CTime_to_table(game.get_game_time()),
+    anchor = "spot"
+  })
+end
+
+-- Changes the text, the colour and the icon of a mark (nil - as it is). true | false
+function update(mark_id, opts)
+  local mark = get(mark_id)
+  if not mark then
+    return false
+  end
+  opts = opts or {}
+  if opts.text ~= nil then
+    mark.text = clean_text(opts.text)
+  end
+  local old_spot = spot_type(mark)
+  if opts.color ~= nil then
+    mark.color = clamp_index(opts.color, COLORS)
+  end
+  if opts.icon ~= nil then
+    mark.icon = clamp_index(opts.icon, ICONS)
+  end
+  save_choice(mark)
+  if level.present() then
+    if spot_type(mark) ~= old_spot then
+      -- Another icon is another spot type: the old spot goes away first
+      drop_spots(mark.obj_id)
+    end
+    apply_spot(mark)
+  end
+  return true
+end
+
+-- Removes a mark: the spot, the route task, the record; an own carrier is released. true | false
+function remove(mark_id)
+  local d = data()
+  local mark = d and d.marks[mark_id]
+  if not mark then
+    return false
+  end
+  d.marks[mark_id] = nil
+  gwd_waypoints_nav.on_mark_removed(mark_id)
+  drop_spots(mark.obj_id)
+  if mark.anchor == "own" then
+    local sim = alife()
+    local se_obj = sim and alife_object(mark.obj_id)
+    if se_obj then
+      sim:release(se_obj, true)
+    end
+  end
+  log("mark %s removed", tostring(mark_id))
+  return true
+end
+
+-- Removes all the marks (a console / debug call: gwd_waypoints_core.clear_all())
+function clear_all()
+  each(function(mark_id)
+    remove(mark_id)
+  end)
+end

@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Strings of the gwd_waypoints addon (English). The same ids in text\rus and text\eng. -->
+<string_table>
+    <string id="ui_mm_gwd_waypoints">
+        <text>Personal waypoints</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_max_marks">
+        <text>Mark limit</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_max_marks_hint">
+        <text>How many own marks can exist at once (on all the locations).</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_nav_radius">
+        <text>Arrival radius, m</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_nav_radius_hint">
+        <text>Within what radius of the mark the task "Show the way" counts as done. Applied on the next start / reload of the addon and does not change tasks already given (the task API takes the radius as a number only).</text>
+    </string>
+    <string id="st_gwd_waypoints_cmd_clear_help">
+        <text>gwd_waypoints_clear_marks - delete all own marks (from the map, the save and the invisible carriers); run it before disabling the addon.</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_auto_remove_on_reach">
+        <text>Remove the mark on arrival</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_auto_remove_on_reach_hint">
+        <text>When you reach the mark by the task "Show the way", the mark removes itself.</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_show_distance">
+        <text>Distance in the mark hint</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_show_distance_hint">
+        <text>The hint of the mark shows the distance to it (or the name of the location, if the mark is on another one).</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_ask_name">
+        <text>Ask for the name of the mark</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_ask_name_hint">
+        <text>The key puts a mark through a window with the name, colour and icon. Off: the mark is put at once with the default name and the last colour and icon.</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_place_in_menu">
+        <text>Item "Place a mark here" in the spot menu</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_place_in_menu_hint">
+        <text>Adds the item to the right click menu of any spot on the PDA map: the mark is put at the player's position.</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_note_on_spots">
+        <text>Item "My note on this mark"</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_note_on_spots_hint">
+        <text>Adds to the menu of a spot of the game an item for your own note with a name, colour and icon.</text>
+    </string>
+    <string id="st_gwd_waypoints_spot">
+        <text>My mark</text>
+    </string>
+    <string id="st_gwd_waypoints_kg">
+        <text>Personal waypoints</text>
+    </string>
+    <string id="st_gwd_waypoints_key_place">
+        <text>Place a mark here</text>
+    </string>
+    <string id="st_gwd_waypoints_place">
+        <text>Place a mark here</text>
+    </string>
+    <string id="st_gwd_waypoints_place_actor">
+        <text>Place a mark where I stand</text>
+    </string>
+    <string id="st_gwd_waypoints_no_point">
+        <text>A mark cannot be placed here</text>
+    </string>
+    <string id="st_gwd_waypoints_note_here">
+        <text>My note on this mark</text>
+    </string>
+    <string id="st_gwd_waypoints_edit">
+        <text>Edit the mark</text>
+    </string>
+    <string id="st_gwd_waypoints_delete">
+        <text>Delete the mark</text>
+    </string>
+    <string id="st_gwd_waypoints_route">
+        <text>Show the way</text>
+    </string>
+    <string id="st_gwd_waypoints_menu_group">
+        <text>Personal waypoints</text>
+    </string>
+    <string id="st_gwd_waypoints_route_cancel">
+        <text>Cancel the way</text>
+    </string>
+    <string id="st_gwd_waypoints_dlg_title">
+        <text>New mark</text>
+    </string>
+    <string id="st_gwd_waypoints_dlg_title_edit">
+        <text>Edit the mark</text>
+    </string>
+    <string id="st_gwd_waypoints_dlg_name">
+        <text>Name (may be left empty):</text>
+    </string>
+    <string id="st_gwd_waypoints_dlg_color">
+        <text>Colour: %s</text>
+    </string>
+    <string id="st_gwd_waypoints_dlg_icon">
+        <text>Icon: %s</text>
+    </string>
+    <string id="st_gwd_waypoints_dlg_change">
+        <text>Change</text>
+    </string>
+    <string id="st_gwd_waypoints_dlg_ok">
+        <text>OK</text>
+    </string>
+    <string id="st_gwd_waypoints_dlg_cancel">
+        <text>Cancel</text>
+    </string>
+    <string id="st_gwd_waypoints_color_red">
+        <text>red</text>
+    </string>
+    <string id="st_gwd_waypoints_color_green">
+        <text>green</text>
+    </string>
+    <string id="st_gwd_waypoints_color_blue">
+        <text>blue</text>
+    </string>
+    <string id="st_gwd_waypoints_color_yellow">
+        <text>yellow</text>
+    </string>
+    <string id="st_gwd_waypoints_color_white">
+        <text>white</text>
+    </string>
+    <string id="st_gwd_waypoints_color_orange">
+        <text>orange</text>
+    </string>
+    <string id="st_gwd_waypoints_icon_mark">
+        <text>mark</text>
+    </string>
+    <string id="st_gwd_waypoints_icon_exclam">
+        <text>attention</text>
+    </string>
+    <string id="st_gwd_waypoints_icon_person">
+        <text>person</text>
+    </string>
+    <string id="st_gwd_waypoints_icon_secret">
+        <text>stash</text>
+    </string>
+    <string id="st_gwd_waypoints_default_name">
+        <text>Mark %s</text>
+    </string>
+    <string id="st_gwd_waypoints_hint_dist">
+        <text>%s (%s m)</text>
+    </string>
+    <string id="st_gwd_waypoints_hint_level">
+        <text>%s (%s)</text>
+    </string>
+    <string id="st_gwd_waypoints_limit_reached">
+        <text>The mark limit is reached (%s). Delete some marks or raise the limit in the settings.</text>
+    </string>
+    <string id="st_gwd_waypoints_exists">
+        <text>This spot already has your note.</text>
+    </string>
+    <string id="st_gwd_waypoints_failed">
+        <text>The mark could not be placed.</text>
+    </string>
+    <string id="st_gwd_waypoints_placed">
+        <text>The mark is placed.</text>
+    </string>
+    <string id="st_gwd_waypoints_updated">
+        <text>The mark is changed.</text>
+    </string>
+    <string id="st_gwd_waypoints_deleted">
+        <text>The mark is deleted.</text>
+    </string>
+    <string id="st_gwd_waypoints_route_started">
+        <text>The way to the mark is given as a PDA task.</text>
+    </string>
+    <string id="st_gwd_waypoints_route_full">
+        <text>Too many ways at once. Cancel one of them.</text>
+    </string>
+    <string id="st_gwd_waypoints_reached">
+        <text>You have reached the mark</text>
+    </string>
+    <string id="st_gwd_waypoints_task_title">
+        <text>Go to the mark: %s</text>
+    </string>
+    <string id="st_gwd_waypoints_task_descr">
+        <text>Get to your mark "%s".</text>
+    </string>
+    <string id="st_gwd_waypoints_task_obj">
+        <text>Get to the mark</text>
+    </string>
+</string_table>

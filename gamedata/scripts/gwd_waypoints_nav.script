@@ -1,0 +1,156 @@
+-- gwd_waypoints_nav - the route to a mark as a PDA task "go to the mark".
+--
+-- addons.register_task_slots registers NAV_SLOTS tasks gwd_waypoints_nav_1..N with one definition: a mark has at most
+-- one route, so up to NAV_SLOTS routes can be active at once. The task is a plain one of the base (the PDA task list,
+-- news, the pointer to the target); turn_in = false: it completes itself when the player is in the radius of the
+-- carrier of the mark (reach). The mark id lives in task.data.mark_id (saved with the task).
+-- A route ends when: the player arrives (news; by the option the mark is removed), the mark is removed (the task
+-- is cancelled quietly), the player cancels it from the map menu.
+
+local ADDON_ID = "gwd_waypoints"
+local GROUP = "gwd_waypoints_nav"
+local NAV_SLOTS = 3
+
+local function log(fmt, ...)
+  utils.debug("[addon:" .. ADDON_ID .. "] " .. fmt, ...)
+end
+
+local function tr(id)
+  return game.translate_string(id)
+end
+
+local function mark_of(task)
+  local mark_id = task and task.data and task.data.mark_id
+  return gwd_waypoints_core.get(mark_id), mark_id
+end
+
+-- Ids of the slots that carry a route now (status active or ready)
+local function active_slots()
+  local list = {}
+  local slots = addons.tasks.slots(GROUP)
+  for i = 1, #slots do
+    local status = addons.tasks.status(slots[i])
+    if status == "active" or status == "ready" then
+      list[#list + 1] = slots[i]
+    end
+  end
+  return list
+end
+
+-- The slot with the route to the mark, or nil
+function slot_of_mark(mark_id)
+  local list = active_slots()
+  for i = 1, #list do
+    local task = addons.tasks.get(list[i])
+    if task and task.data and task.data.mark_id == mark_id then
+      return list[i]
+    end
+  end
+  return nil
+end
+
+function has_route(mark_id)
+  return slot_of_mark(mark_id) ~= nil
+end
+
+-- Starts a route to the mark: true | false, reason ("no_mark" | "active" | "full" | the reason of tasks.give)
+function start(mark_id)
+  if not gwd_waypoints_core.get(mark_id) then
+    return false, "no_mark"
+  end
+  if has_route(mark_id) then
+    return false, "active"
+  end
+  local slot = addons.tasks.free_slot(GROUP)
+  if not slot then
+    return false, "full"
+  end
+  local task = addons.tasks.get(slot)
+  if not task then
+    return false, "full"
+  end
+  -- The draft data of the next issue; given within a second, else the base drops it
+  task.data = {mark_id = mark_id}
+  local ok, reason = addons.tasks.give(slot, {force = true})
+  if not ok then
+    return false, reason
+  end
+  log("route to mark %s: task %s", tostring(mark_id), slot)
+  return true
+end
+
+function cancel(mark_id)
+  local slot = slot_of_mark(mark_id)
+  if slot then
+    addons.tasks.cancel(slot)
+    return true
+  end
+  return false
+end
+
+-- The mark is gone (the core calls this after the record is removed): its route is cancelled
+function on_mark_removed(mark_id)
+  cancel(mark_id)
+end
+
+-- The player came to the mark: the news and, by the option, the mark goes away
+local function on_end(task, result)
+  if result ~= "completed" then
+    return
+  end
+  local mark, mark_id = mark_of(task)
+  if not mark then
+    return
+  end
+  addons.tasks.news("st_gwd_waypoints_reached", gwd_waypoints_core.display_name(mark_id, mark))
+  if gwd_waypoints_core.opt("auto_remove_on_reach") == true then
+    gwd_waypoints_core.remove(mark_id)
+  end
+end
+
+local function task_title(task)
+  local mark, mark_id = mark_of(task)
+  local name = mark and gwd_waypoints_core.display_name(mark_id, mark) or ""
+  return strformat(tr("st_gwd_waypoints_task_title"), name)
+end
+
+local function task_descr(task)
+  local mark, mark_id = mark_of(task)
+  local name = mark and gwd_waypoints_core.display_name(mark_id, mark) or ""
+  return strformat(tr("st_gwd_waypoints_task_descr"), name)
+end
+
+-- The carrier of the mark is the target of the objective "reach"
+local function task_target(task)
+  local mark = mark_of(task)
+  return mark and mark.obj_id or nil
+end
+
+-- The mark was removed (by the player, or its object is gone): the task goes away quietly (outcome "cancelled")
+local function task_fail(task)
+  if not mark_of(task) then
+    return "mark_removed", "remove"
+  end
+  return false
+end
+
+function register_tasks()
+  local radius = math.floor(tonumber(gwd_waypoints_core.opt("nav_radius")) or gwd_waypoints_core.DEFAULT_NAV_RADIUS)
+  addons.register_task_slots(GROUP, NAV_SLOTS, {
+    title = task_title,
+    descr = task_descr,
+    news = true,
+    turn_in = false,
+    cancel = false,
+    repeatable = true,
+    fail = task_fail,
+    on_end = on_end,
+    objectives = {
+      {
+        id = "reach",
+        text = "st_gwd_waypoints_task_obj",
+        reach = {target = task_target, radius = radius}
+      }
+    }
+  })
+end

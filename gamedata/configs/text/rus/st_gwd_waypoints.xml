@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Strings of the gwd_waypoints addon (русский). The same ids in text\rus and text\eng. -->
+<string_table>
+    <string id="ui_mm_gwd_waypoints">
+        <text>Свои метки</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_max_marks">
+        <text>Лимит меток</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_max_marks_hint">
+        <text>Сколько своих меток можно держать одновременно (на всех локациях).</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_nav_radius">
+        <text>Радиус прибытия, м</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_nav_radius_hint">
+        <text>В каком радиусе от метки задание «Проложить путь» считается выполненным. Применяется при следующем запуске/перезагрузке аддона и не меняет уже выданные задания (API заданий принимает радиус только числом).</text>
+    </string>
+    <string id="st_gwd_waypoints_cmd_clear_help">
+        <text>gwd_waypoints_clear_marks - удалить все свои метки (с карты, из сейва и невидимые носители); выполнить перед отключением аддона.</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_auto_remove_on_reach">
+        <text>Удалять метку по прибытии</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_auto_remove_on_reach_hint">
+        <text>Когда вы дошли до метки по заданию «Проложить путь», метка удаляется сама.</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_show_distance">
+        <text>Расстояние в подсказке метки</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_show_distance_hint">
+        <text>Подсказка метки показывает расстояние до неё (или название локации, если метка на другой).</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_ask_name">
+        <text>Спрашивать название метки</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_ask_name_hint">
+        <text>Клавиша ставит метку через окно с названием, цветом и значком. Выключено: метка ставится сразу с названием по умолчанию и прошлым цветом и значком.</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_place_in_menu">
+        <text>Пункт «Поставить метку здесь» в меню меток</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_place_in_menu_hint">
+        <text>Добавляет пункт в меню правого клика по любой метке на карте ПДА: метка ставится в позиции игрока.</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_note_on_spots">
+        <text>Пункт «Моя заметка к этой метке»</text>
+    </string>
+    <string id="ui_mm_gwd_waypoints_note_on_spots_hint">
+        <text>Добавляет в меню чужой метки пункт для своей заметки с названием, цветом и значком.</text>
+    </string>
+    <string id="st_gwd_waypoints_spot">
+        <text>Моя метка</text>
+    </string>
+    <string id="st_gwd_waypoints_kg">
+        <text>Свои метки</text>
+    </string>
+    <string id="st_gwd_waypoints_key_place">
+        <text>Поставить метку здесь</text>
+    </string>
+    <string id="st_gwd_waypoints_place">
+        <text>Поставить метку здесь</text>
+    </string>
+    <string id="st_gwd_waypoints_place_actor">
+        <text>Поставить метку там, где я стою</text>
+    </string>
+    <string id="st_gwd_waypoints_no_point">
+        <text>Здесь нельзя поставить метку</text>
+    </string>
+    <string id="st_gwd_waypoints_note_here">
+        <text>Моя заметка к этой метке</text>
+    </string>
+    <string id="st_gwd_waypoints_edit">
+        <text>Изменить метку</text>
+    </string>
+    <string id="st_gwd_waypoints_delete">
+        <text>Удалить метку</text>
+    </string>
+    <string id="st_gwd_waypoints_route">
+        <text>Проложить путь</text>
+    </string>
+    <string id="st_gwd_waypoints_menu_group">
+        <text>Свои метки</text>
+    </string>
+    <string id="st_gwd_waypoints_route_cancel">
+        <text>Отменить путь</text>
+    </string>
+    <string id="st_gwd_waypoints_dlg_title">
+        <text>Новая метка</text>
+    </string>
+    <string id="st_gwd_waypoints_dlg_title_edit">
+        <text>Изменить метку</text>
+    </string>
+    <string id="st_gwd_waypoints_dlg_name">
+        <text>Название (можно оставить пустым):</text>
+    </string>
+    <string id="st_gwd_waypoints_dlg_color">
+        <text>Цвет: %s</text>
+    </string>
+    <string id="st_gwd_waypoints_dlg_icon">
+        <text>Значок: %s</text>
+    </string>
+    <string id="st_gwd_waypoints_dlg_change">
+        <text>Сменить</text>
+    </string>
+    <string id="st_gwd_waypoints_dlg_ok">
+        <text>Готово</text>
+    </string>
+    <string id="st_gwd_waypoints_dlg_cancel">
+        <text>Отмена</text>
+    </string>
+    <string id="st_gwd_waypoints_color_red">
+        <text>красный</text>
+    </string>
+    <string id="st_gwd_waypoints_color_green">
+        <text>зелёный</text>
+    </string>
+    <string id="st_gwd_waypoints_color_blue">
+        <text>синий</text>
+    </string>
+    <string id="st_gwd_waypoints_color_yellow">
+        <text>жёлтый</text>
+    </string>
+    <string id="st_gwd_waypoints_color_white">
+        <text>белый</text>
+    </string>
+    <string id="st_gwd_waypoints_color_orange">
+        <text>оранжевый</text>
+    </string>
+    <string id="st_gwd_waypoints_icon_mark">
+        <text>метка</text>
+    </string>
+    <string id="st_gwd_waypoints_icon_exclam">
+        <text>внимание</text>
+    </string>
+    <string id="st_gwd_waypoints_icon_person">
+        <text>человек</text>
+    </string>
+    <string id="st_gwd_waypoints_icon_secret">
+        <text>тайник</text>
+    </string>
+    <string id="st_gwd_waypoints_default_name">
+        <text>Метка %s</text>
+    </string>
+    <string id="st_gwd_waypoints_hint_dist">
+        <text>%s (%s м)</text>
+    </string>
+    <string id="st_gwd_waypoints_hint_level">
+        <text>%s (%s)</text>
+    </string>
+    <string id="st_gwd_waypoints_limit_reached">
+        <text>Лимит меток исчерпан (%s). Удалите ненужные метки или поднимите лимит в настройках.</text>
+    </string>
+    <string id="st_gwd_waypoints_exists">
+        <text>У этой метки уже есть ваша заметка.</text>
+    </string>
+    <string id="st_gwd_waypoints_failed">
+        <text>Не удалось поставить метку.</text>
+    </string>
+    <string id="st_gwd_waypoints_placed">
+        <text>Метка поставлена.</text>
+    </string>
+    <string id="st_gwd_waypoints_updated">
+        <text>Метка изменена.</text>
+    </string>
+    <string id="st_gwd_waypoints_deleted">
+        <text>Метка удалена.</text>
+    </string>
+    <string id="st_gwd_waypoints_route_started">
+        <text>Путь к метке выдан заданием в ПДА.</text>
+    </string>
+    <string id="st_gwd_waypoints_route_full">
+        <text>Слишком много путей одновременно. Отмените один из них.</text>
+    </string>
+    <string id="st_gwd_waypoints_reached">
+        <text>Вы дошли до метки</text>
+    </string>
+    <string id="st_gwd_waypoints_task_title">
+        <text>Дойти до метки: %s</text>
+    </string>
+    <string id="st_gwd_waypoints_task_descr">
+        <text>Дойдите до своей метки «%s».</text>
+    </string>
+    <string id="st_gwd_waypoints_task_obj">
+        <text>Дойти до метки</text>
+    </string>
+</string_table>
