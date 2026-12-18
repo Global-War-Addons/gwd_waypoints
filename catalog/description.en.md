@@ -1,10 +1,10 @@
-Your own marks on the PDA map: with a name, a colour and an icon.
+Place personal waypoints on the PDA map and minimap. Give each a name and choose from six colours and four icons.
 
-- **Place a mark.** A key (rebind it in Controls, the group "Personal waypoints") puts a mark at your position. A window asks for the name, colour and icon.
-- **A mark anywhere.** Right click an empty place of the PDA map → "Place a mark here". Near your own mark the same menu also has "Edit" and "Delete".
-- **A note on a mark.** Right click any mark on the PDA map → "My note on this mark".
-- **Edit and delete.** Right click your own mark: "Edit the mark", "Delete the mark".
-- **Go to the mark.** "Show the way" gives a navigation task (up to three at once). On arrival you get a news item and, if enabled, the mark removes itself.
-- **Saves.** Marks are saved and survive loading and changing the location. The limit of marks is in the settings.
+- Press **Num 5** to mark your current position. You can rebind the key in Controls.
+- Right-click an empty spot on the PDA map and select “Place a mark here”. This requires an engine build with a context menu for empty map areas.
+- Right-click an existing marker to add a note. Right-click your own waypoint to edit or delete it.
+- Select “Show the way” to start a navigation task. Track up to three destinations at once. On arrival you get a notification and can have the waypoint removed automatically.
 
-A mark by a click on an empty place of the map works only with an updated GlobalWar engine that has the right click on an empty map.
+Waypoints persist across saves and level changes. The default limit is 20 and can be changed in settings.
+
+**Before disabling or uninstalling the addon**, load the game with the addon enabled, run `gwd_waypoints_clear_marks` in the console and save the game. This clears all your waypoints. Skipping this step may prevent the save from loading.

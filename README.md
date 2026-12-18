@@ -1,6 +1,12 @@
 English: [README.EN.md](README.EN.md)
 
+<img src="https://raw.githubusercontent.com/Global-War-Addons/gwd_waypoints/main/catalog/icon.png" width="112" align="right" alt="Свои метки на карте">
+
 # gwd_waypoints — Свои метки на карте
+
+**Global-War-Dev** · [Описание для игроков](https://github.com/Global-War-Addons/gwd_waypoints/blob/main/catalog/description.md) · [Последний релиз](https://github.com/Global-War-Addons/gwd_waypoints/releases/latest)
+
+Откройте в лаунчере **Аддоны → Каталог** или скачайте `gwd_waypoints-<версия>.zip` и выберите **Аддоны → Установленные → Установить из zip**.
 
 Аддон GlobalWar: свои метки на карте ПДА и миникарте с названием, цветом и значком; заметки к существующим меткам;
 задание «дойти до метки». Настройки — вкладка «Свои метки».
@@ -59,4 +65,4 @@ English: [README.EN.md](README.EN.md)
 
 ## Установка
 
-Папка `gamedata` кладётся в корень игры или пакет ставится из лаунчера. Правок базы нет.
+Установите ZIP целиком через лаунчер. Файлы аддона должны оставаться отдельно от основной игры.

@@ -1,6 +1,12 @@
 Русский: [README.md](README.md)
 
+<img src="https://raw.githubusercontent.com/Global-War-Addons/gwd_waypoints/main/catalog/icon.png" width="112" align="right" alt="Personal Waypoints">
+
 # gwd_waypoints — Personal Waypoints
+
+**Global-War-Dev** · [Player guide](https://github.com/Global-War-Addons/gwd_waypoints/blob/main/catalog/description.en.md) · [Latest release](https://github.com/Global-War-Addons/gwd_waypoints/releases/latest)
+
+In the launcher, open **Addons → Catalog**, or download `gwd_waypoints-<version>.zip` and install it from **Addons → Installed**.
 
 A GlobalWar addon: your own marks on the PDA map and minimap with a name, a colour and an icon; notes on existing marks;
 a "go to the mark" task. Settings — the tab "Personal waypoints".
@@ -56,4 +62,4 @@ save as invisible objects.
 
 ## Install
 
-The `gamedata` folder goes to the game root or the package is installed from the launcher. No base changes.
+Install the complete release ZIP through the launcher. Keep the addon files separate from the base game.
